@@ -1,8 +1,14 @@
 {
-  "name": "wxt-vue-starter",
-  "description": "manifest.json description",
+  "name": "potlot",
+  "description": "AI-powered writing assistant Chrome extension with multi-provider support",
   "private": true,
-  "version": "0.0.0",
+  "version": "1.0.0",
+  "author": "rosdyana",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/rosdyana/Potlot.git"
+  },
   "type": "module",
   "scripts": {
     "dev": "wxt",
@@ -12,7 +18,10 @@
     "zip": "wxt zip",
     "zip:firefox": "wxt zip -b firefox",
     "compile": "vue-tsc --noEmit",
-    "postinstall": "wxt prepare"
+    "postinstall": "wxt prepare",
+    "submit": "wxt submit",
+    "submit:firefox": "wxt submit -b firefox",
+    "submit:chrome": "wxt submit -b chrome"
   },
   "dependencies": {
     "@ai-sdk/anthropic": "^3.0.9",
