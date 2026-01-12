@@ -19,6 +19,17 @@ export interface ChatMessage {
   timestamp: number;
 }
 
+export interface SessionHistoryItem {
+  id: string;
+  inputText: string;
+  actionId: string;
+  actionLabel: string;
+  systemPrompt: string;
+  output: string;
+  timestamp: number;
+  isStreaming?: boolean;
+}
+
 export const useChatStore = defineStore('chat', () => {
   const messages = ref<ChatMessage[]>([]);
   const isStreaming = ref(false);
@@ -26,6 +37,10 @@ export const useChatStore = defineStore('chat', () => {
   const error = ref<string | null>(null);
   const selectedText = ref('');
   const currentRequestId = ref<string | null>(null);
+
+  // Session history for quick actions (not persisted)
+  const sessionHistory = ref<SessionHistoryItem[]>([]);
+  const currentHistoryItemId = ref<string | null>(null);
 
   const providerId = ref<ProviderId>('openai');
   const modelId = ref('gpt-4o');
@@ -35,6 +50,8 @@ export const useChatStore = defineStore('chat', () => {
   let abortController: AbortController | null = null;
   let lastUserMessage = '';
   let lastActionName: string | undefined;
+  let lastActionId: string | undefined;
+  let lastSystemPrompt: string | undefined;
 
   function generateId(): string {
     return `${Date.now()}-${Math.random().toString(36).substring(2, 9)}`;
@@ -42,6 +59,10 @@ export const useChatStore = defineStore('chat', () => {
 
   function setSelectedText(text: string) {
     selectedText.value = text;
+  }
+
+  function clearSelectedText() {
+    selectedText.value = '';
   }
 
   async function loadSettings() {
@@ -74,6 +95,15 @@ export const useChatStore = defineStore('chat', () => {
 
       if (message.type === 'TOKEN') {
         currentStreamContent.value += message.payload.token;
+        // Update session history item if this is a quick action
+        if (currentHistoryItemId.value) {
+          const historyItem = sessionHistory.value.find(
+            (item) => item.id === currentHistoryItemId.value
+          );
+          if (historyItem) {
+            historyItem.output = currentStreamContent.value;
+          }
+        }
       } else if (message.type === 'DONE') {
         finishStream();
       } else if (message.type === 'ERROR') {
@@ -95,12 +125,25 @@ export const useChatStore = defineStore('chat', () => {
   async function finishStream() {
     if (currentStreamContent.value) {
       const assistantContent = currentStreamContent.value;
-      messages.value.push({
-        id: generateId(),
-        role: 'assistant',
-        content: assistantContent,
-        timestamp: Date.now(),
-      });
+
+      // If this is a quick action, update session history
+      if (currentHistoryItemId.value) {
+        const historyItem = sessionHistory.value.find(
+          (item) => item.id === currentHistoryItemId.value
+        );
+        if (historyItem) {
+          historyItem.output = assistantContent;
+          historyItem.isStreaming = false;
+        }
+      } else {
+        // Regular chat message
+        messages.value.push({
+          id: generateId(),
+          role: 'assistant',
+          content: assistantContent,
+          timestamp: Date.now(),
+        });
+      }
 
       try {
         await addHistoryEntry({
@@ -118,8 +161,11 @@ export const useChatStore = defineStore('chat', () => {
     currentStreamContent.value = '';
     isStreaming.value = false;
     currentRequestId.value = null;
+    currentHistoryItemId.value = null;
     lastUserMessage = '';
     lastActionName = undefined;
+    lastActionId = undefined;
+    lastSystemPrompt = undefined;
   }
 
   function buildMessages(userMessage: string, systemPrompt?: string): ModelMessage[] {
@@ -202,6 +248,84 @@ export const useChatStore = defineStore('chat', () => {
     error.value = null;
   }
 
+  function clearSessionHistory() {
+    sessionHistory.value = [];
+    currentHistoryItemId.value = null;
+  }
+
+  async function executeQuickAction(
+    inputText: string,
+    actionId: string,
+    actionLabel: string,
+    systemPrompt: string
+  ) {
+    if (isStreaming.value) return;
+    if (!inputText.trim()) return;
+
+    error.value = null;
+    connectPort();
+
+    // Create session history item
+    const historyItemId = generateId();
+    const historyItem: SessionHistoryItem = {
+      id: historyItemId,
+      inputText,
+      actionId,
+      actionLabel,
+      systemPrompt,
+      output: '',
+      timestamp: Date.now(),
+      isStreaming: true,
+    };
+    sessionHistory.value.unshift(historyItem);
+    currentHistoryItemId.value = historyItemId;
+
+    lastUserMessage = inputText;
+    lastActionName = actionLabel;
+    lastActionId = actionId;
+    lastSystemPrompt = systemPrompt;
+
+    const requestId = generateId();
+    currentRequestId.value = requestId;
+    isStreaming.value = true;
+    currentStreamContent.value = '';
+    abortController = new AbortController();
+
+    const modelMessages: ModelMessage[] = [
+      { role: 'system', content: systemPrompt },
+      { role: 'user', content: inputText },
+    ];
+
+    const startMessage: ContentToBackgroundMessage = {
+      type: 'START_STREAM',
+      payload: {
+        requestId,
+        providerId: providerId.value,
+        modelId: modelId.value,
+        messages: modelMessages,
+      },
+    };
+
+    port?.postMessage(startMessage);
+  }
+
+  async function regenerateWithAction(
+    historyItemId: string,
+    newActionId: string,
+    newActionLabel: string,
+    newSystemPrompt: string
+  ) {
+    const historyItem = sessionHistory.value.find((item) => item.id === historyItemId);
+    if (!historyItem) return;
+
+    await executeQuickAction(
+      historyItem.inputText,
+      newActionId,
+      newActionLabel,
+      newSystemPrompt
+    );
+  }
+
   const displayMessages = computed(() => {
     const result = [...messages.value];
     if (currentStreamContent.value) {
@@ -222,13 +346,19 @@ export const useChatStore = defineStore('chat', () => {
     currentStreamContent,
     error,
     selectedText,
+    sessionHistory,
+    currentHistoryItemId,
     providerId,
     modelId,
     hasConfiguredProvider,
     setSelectedText,
+    clearSelectedText,
     loadSettings,
     sendMessage,
+    executeQuickAction,
+    regenerateWithAction,
     abort,
     clearMessages,
+    clearSessionHistory,
   };
 });

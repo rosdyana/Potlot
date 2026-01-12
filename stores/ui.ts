@@ -1,7 +1,7 @@
 import { defineStore } from 'pinia';
 import { ref, shallowRef } from 'vue';
 
-export type TabId = 'quick-actions' | 'chat';
+export type TabId = 'quick-actions' | 'history' | 'chat';
 
 const TOOLTIP_WIDTH = 100;
 const TOOLTIP_HEIGHT = 40;
@@ -55,6 +55,7 @@ export const useUIStore = defineStore('ui', () => {
   function showModal() {
     isTooltipVisible.value = false;
     isVisible.value = true;
+    activeTab.value = 'quick-actions';
   }
 
   function hideModal() {

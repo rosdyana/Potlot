@@ -32,6 +32,11 @@ export default defineContentScript({
 
         browser.runtime.onMessage.addListener((message: { type: string }) => {
           if (message.type === 'TOGGLE_POTLOT') {
+            // If modal is visible and we're closing it, clear the state
+            if (uiStore.isVisible) {
+              chatStore.clearSelectedText();
+              chatStore.clearSessionHistory();
+            }
             uiStore.toggle();
           }
         });

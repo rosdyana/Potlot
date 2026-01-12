@@ -59,24 +59,35 @@ function getSystemPrompt(action: QuickAction): string {
 }
 
 async function handleAction(action: QuickAction) {
-  const userMessage = chatStore.selectedText;
-  if (!userMessage) return;
+  const inputText = chatStore.selectedText;
+  if (!inputText) return;
 
-  uiStore.setActiveTab('chat');
-  await chatStore.sendMessage(userMessage, getSystemPrompt(action), action.label);
+  uiStore.setActiveTab('history');
+  await chatStore.executeQuickAction(
+    inputText,
+    action.id,
+    action.label,
+    getSystemPrompt(action)
+  );
 }
 
 async function handleCustomPrompt(prompt: Prompt) {
-  const selectedText = chatStore.selectedText;
-  if (!selectedText) return;
+  const inputText = chatStore.selectedText;
+  if (!inputText) return;
 
-  // Replace {{text}} placeholder with selected text, or append selected text
+  // For custom prompts, the template becomes the user message with selected text inserted
   const userMessage = prompt.template.includes('{{text}}')
-    ? prompt.template.replace(/\{\{text\}\}/g, selectedText)
-    : `${prompt.template}\n\n${selectedText}`;
+    ? prompt.template.replace(/\{\{text\}\}/g, inputText)
+    : `${prompt.template}\n\n${inputText}`;
 
-  uiStore.setActiveTab('chat');
-  await chatStore.sendMessage(userMessage, undefined, prompt.title);
+  uiStore.setActiveTab('history');
+  // For custom prompts, we use a generic system prompt and the template as user message
+  await chatStore.executeQuickAction(
+    userMessage,
+    `custom-${prompt.id}`,
+    prompt.title,
+    'You are a helpful assistant. Respond to the user request.'
+  );
 }
 </script>
 

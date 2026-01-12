@@ -1,7 +1,8 @@
 <script setup lang="ts">
-import { X } from 'lucide-vue-next';
+import { X, History, MessageSquare, Zap } from 'lucide-vue-next';
 import { useChatStore, useUIStore } from '@/stores';
 import QuickActions from './QuickActions.vue';
+import HistoryTab from './HistoryTab.vue';
 import ChatTab from './ChatTab.vue';
 
 const chatStore = useChatStore();
@@ -38,7 +39,7 @@ function handleBackdropClick(e: MouseEvent) {
 
       <nav class="flex border-b border-gray-100">
         <button
-          class="flex-1 px-4 py-3 text-sm font-medium transition-colors"
+          class="flex-1 flex items-center justify-center gap-1.5 px-4 py-3 text-sm font-medium transition-colors"
           :class="
             uiStore.activeTab === 'quick-actions'
               ? 'text-potlot-600 border-b-2 border-potlot-500 bg-potlot-50/50'
@@ -46,10 +47,23 @@ function handleBackdropClick(e: MouseEvent) {
           "
           @click="uiStore.setActiveTab('quick-actions')"
         >
-          Quick Actions
+          <Zap class="w-4 h-4" />
+          Actions
         </button>
         <button
-          class="flex-1 px-4 py-3 text-sm font-medium transition-colors"
+          class="flex-1 flex items-center justify-center gap-1.5 px-4 py-3 text-sm font-medium transition-colors"
+          :class="
+            uiStore.activeTab === 'history'
+              ? 'text-potlot-600 border-b-2 border-potlot-500 bg-potlot-50/50'
+              : 'text-gray-500 hover:text-gray-700 hover:bg-gray-50'
+          "
+          @click="uiStore.setActiveTab('history')"
+        >
+          <History class="w-4 h-4" />
+          Results
+        </button>
+        <button
+          class="flex-1 flex items-center justify-center gap-1.5 px-4 py-3 text-sm font-medium transition-colors"
           :class="
             uiStore.activeTab === 'chat'
               ? 'text-potlot-600 border-b-2 border-potlot-500 bg-potlot-50/50'
@@ -57,12 +71,14 @@ function handleBackdropClick(e: MouseEvent) {
           "
           @click="uiStore.setActiveTab('chat')"
         >
+          <MessageSquare class="w-4 h-4" />
           Chat
         </button>
       </nav>
 
       <main class="flex-1 overflow-hidden">
         <QuickActions v-if="uiStore.activeTab === 'quick-actions'" />
+        <HistoryTab v-else-if="uiStore.activeTab === 'history'" />
         <ChatTab v-else />
       </main>
     </div>

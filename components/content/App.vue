@@ -5,6 +5,12 @@ import Modal from './Modal.vue';
 
 const chatStore = useChatStore();
 const uiStore = useUIStore();
+
+function handleCloseModal() {
+  uiStore.hideModal();
+  chatStore.clearSelectedText();
+  chatStore.clearSessionHistory();
+}
 </script>
 
 <template>
@@ -16,7 +22,7 @@ const uiStore = useUIStore();
     />
     <Modal
       v-if="uiStore.isVisible"
-      @close="uiStore.hideModal()"
+      @close="handleCloseModal"
     />
   </div>
 </template>
